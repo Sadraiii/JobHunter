@@ -1,0 +1,535 @@
+// Jobhunter data model.
+// Every user-owned row carries userId so queries can always be scoped to the
+// signed-in user. Job listings are unique per user by canonical URL and by a
+// content fingerprint, which is how duplicates across searches and sources
+// are prevented.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Users & auth ────────────────────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions       Session[]
+  profile        UserProfile?
+  documents      Document[]
+  experiences    WorkExperience[]
+  educations     Education[]
+  courses        Course[]
+  skills         Skill[]
+  languages      LanguageSkill[]
+  searchProfiles SearchProfile[]
+  searchSessions SearchSession[]
+  jobs           JobListing[]
+  analyses       JobAnalysis[]
+  applications   GeneratedApplication[]
+  notes          Note[]
+  reminders      Reminder[]
+  events         JobEvent[]
+  notifications  Notification[]
+  backgroundJobs BackgroundJob[]
+}
+
+model Session {
+  id        String   @id // sha256 of the cookie token; the raw token is never stored
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+
+  @@index([userId])
+}
+
+// ─── Personal profile ────────────────────────────────────────────────────────
+
+model UserProfile {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName          String   @default("")
+  headline          String   @default("")
+  email             String   @default("")
+  phone             String   @default("")
+  city              String   @default("")
+  summary           String   @default("")
+  strengths         String[] @default([])
+  achievements      String[] @default([])
+  careerPreferences String   @default("")
+  personalNotes     String   @default("") // things she wants applications to be able to mention
+  thingsToAvoid     String   @default("") // topics the writer must never bring up
+  updatedAt         DateTime @updatedAt
+}
+
+enum DocumentKind {
+  CV
+  PREVIOUS_APPLICATION
+  CERTIFICATE
+  OTHER
+}
+
+enum ExtractionStatus {
+  PENDING
+  EXTRACTED
+  REVIEWED
+  FAILED
+}
+
+model Document {
+  id               String           @id @default(cuid())
+  userId           String
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind             DocumentKind
+  filename         String
+  mimeType         String
+  sizeBytes        Int
+  sha256           String
+  storageKey       String           @unique // random file name inside STORAGE_DIR
+  extractedText    String?
+  extractionStatus ExtractionStatus @default(PENDING)
+  extractionError  String?
+  extractedProfile Json? // AI-structured draft awaiting review
+  createdAt        DateTime         @default(now())
+
+  @@unique([userId, sha256])
+  @@index([userId, kind])
+}
+
+model WorkExperience {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  employer    String
+  location    String   @default("")
+  startDate   String   @default("") // free text like "2019-03" or "2019"
+  endDate     String   @default("") // empty = current
+  description String   @default("")
+  highlights  String[] @default([])
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Education {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  degree      String
+  institution String
+  field       String   @default("")
+  startDate   String   @default("")
+  endDate     String   @default("")
+  description String   @default("")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Course {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  provider  String   @default("")
+  year      String   @default("")
+  isCertificate Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+enum SkillLevel {
+  BASIC
+  GOOD
+  STRONG
+  EXPERT
+}
+
+model Skill {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  category  String     @default("") // e.g. "IT systems", "Administration"
+  level     SkillLevel @default(GOOD)
+  createdAt DateTime   @default(now())
+
+  @@unique([userId, name])
+}
+
+enum LanguageLevel {
+  BASIC
+  CONVERSATIONAL
+  FLUENT
+  NATIVE
+}
+
+model LanguageSkill {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  language  String
+  spoken    LanguageLevel @default(CONVERSATIONAL)
+  written   LanguageLevel @default(CONVERSATIONAL)
+  createdAt DateTime      @default(now())
+
+  @@unique([userId, language])
+}
+
+// ─── Search ──────────────────────────────────────────────────────────────────
+
+enum ScheduleFrequency {
+  OFF
+  DAILY
+  TWICE_DAILY
+  WEEKLY
+}
+
+model SearchProfile {
+  id               String            @id @default(cuid())
+  userId           String
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String
+  titles           String[]          @default([])
+  keywords         String[]          @default([])
+  industries       String[]          @default([])
+  locations        String[]          @default([])
+  homeLocation     String            @default("")
+  maxCommuteKm     Int?
+  workModes        String[]          @default([]) // REMOTE | HYBRID | ONSITE
+  hours            String[]          @default([]) // FULL_TIME | PART_TIME
+  contractTypes    String[]          @default([]) // PERMANENT | TEMPORARY
+  salaryMin        Int?
+  experienceLevel  String            @default("")
+  educationLevel   String            @default("")
+  languages        String[]          @default([])
+  startDate        String            @default("")
+  positiveKeywords String[]          @default([])
+  negativeKeywords String[]          @default([])
+  sources          String[]          @default(["jobindex"])
+  autoAnalyse      Boolean           @default(true)
+  schedule         ScheduleFrequency @default(OFF)
+  scheduleHour     Int               @default(7) // local hour (APP_TIMEZONE)
+  nextRunAt        DateTime?
+  lastRunAt        DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  sessions SearchSession[]
+
+  @@index([userId])
+  @@index([schedule, nextRunAt])
+}
+
+enum SearchStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum SearchTrigger {
+  MANUAL
+  SCHEDULED
+}
+
+model SearchSession {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  searchProfileId String?
+  searchProfile   SearchProfile? @relation(fields: [searchProfileId], references: [id], onDelete: SetNull)
+  profileName     String         @default("") // kept if the profile is deleted later
+  trigger         SearchTrigger  @default(MANUAL)
+  status          SearchStatus   @default(QUEUED)
+  cancelRequested Boolean        @default(false)
+  phase           String         @default("Queued")
+  sources         String[]       @default([])
+  foundCount      Int            @default(0) // listings returned by sources
+  newCount        Int            @default(0) // listings not seen before
+  duplicateCount  Int            @default(0)
+  filteredCount   Int            @default(0) // removed by negative keywords / location
+  analysedCount   Int            @default(0)
+  relevantCount   Int            @default(0) // analysed with score >= RELEVANT_THRESHOLD
+  errorCount      Int            @default(0)
+  createdAt       DateTime       @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+
+  events SearchEvent[]
+  jobs   SearchSessionJob[]
+
+  @@index([userId, createdAt])
+}
+
+model SearchEvent {
+  id        String        @id @default(cuid())
+  sessionId String
+  session   SearchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  level     String        @default("info") // info | warn | error
+  source    String?
+  message   String
+  createdAt DateTime      @default(now())
+
+  @@index([sessionId, createdAt])
+}
+
+model SearchSessionJob {
+  sessionId String
+  session   SearchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       JobListing    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  isNew     Boolean
+
+  @@id([sessionId, jobId])
+}
+
+// ─── Sources & jobs ──────────────────────────────────────────────────────────
+
+model JobSource {
+  id            String    @id // "jobindex", "indeed", "manual", "demo"
+  name          String
+  homepage      String
+  accessMethod  String // human readable: "RSS feed", "Assisted (manual import)"
+  enabled       Boolean   @default(true)
+  lastStatus    String?   // ok | blocked | error
+  lastMessage   String?
+  lastCheckedAt DateTime?
+
+  jobs JobListing[]
+}
+
+enum JobStatus {
+  NEW
+  INTERESTED
+  APPLICATION_GENERATED
+  READY_TO_APPLY
+  APPLIED
+  INTERVIEW
+  REJECTED
+  FOLLOW_UP
+  OFFER
+}
+
+model JobListing {
+  id             String     @id @default(cuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceId       String
+  source         JobSource  @relation(fields: [sourceId], references: [id])
+  externalId     String?
+  url            String
+  canonicalUrl   String
+  fingerprint    String // hash of normalised title + company + city
+  alsoSeenAt     String[]   @default([]) // other URLs/sources that pointed at the same job
+  title          String
+  company        String     @default("")
+  location       String     @default("")
+  category       String     @default("")
+  employmentType String     @default("") // "Fuldtid", "Deltid", ...
+  workMode       String     @default("")
+  salaryText     String     @default("")
+  deadline       String     @default("")
+  postedAt       DateTime?
+  distanceKm     Int?
+  status         JobStatus  @default(NEW)
+  isSaved        Boolean    @default(false)
+  isDismissed    Boolean    @default(false)
+  isDemo         Boolean    @default(false)
+  firstSeenAt    DateTime   @default(now())
+  lastSeenAt     DateTime   @default(now())
+  timesSeen      Int        @default(1)
+  matchScore     Int? // denormalised from the latest analysis for sorting/filtering
+  matchSummary   String?
+  analysisState  String     @default("none") // none | queued | running | done | failed
+  updatedAt      DateTime   @updatedAt
+
+  description  JobDescription?
+  analyses     JobAnalysis[]
+  applications GeneratedApplication[]
+  notes        Note[]
+  reminders    Reminder[]
+  events       JobEvent[]
+  sessions     SearchSessionJob[]
+
+  @@unique([userId, canonicalUrl])
+  @@unique([userId, fingerprint])
+  @@index([userId, isDismissed, matchScore])
+  @@index([userId, status])
+}
+
+model JobDescription {
+  id          String     @id @default(cuid())
+  jobId       String     @unique
+  job         JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  text        String // plain text, HTML stripped. Untrusted content.
+  isComplete  Boolean    @default(false) // false = only a teaser/snippet from a feed
+  fetchedFrom String     @default("")
+  fetchedAt   DateTime   @default(now())
+}
+
+model JobAnalysis {
+  id                      String     @id @default(cuid())
+  userId                  String
+  user                    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId                   String
+  job                     JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  score                   Int
+  breakdown               Json // { skills, experience, education, language, location, employment, overall } each 0-100
+  headline                String // one-line plain-language explanation
+  explanation             String // a short paragraph
+  employerNeeds           String
+  responsibilities        Json // string[]
+  requiredQualifications  Json // { requirement, met: "yes"|"partly"|"no"|"unknown", evidence }[]
+  preferredQualifications Json
+  experienceRequirements  String
+  languageRequirements    String
+  personalCharacteristics Json // string[]
+  realistic               Boolean
+  realisticReason         String
+  challenges              Json // string[]
+  attractions             Json // string[]
+  basedOnFullText         Boolean
+  model                   String
+  createdAt               DateTime   @default(now())
+
+  @@index([jobId, createdAt])
+}
+
+// ─── Applications ────────────────────────────────────────────────────────────
+
+model GeneratedApplication {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId       String
+  job         JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  style       String // WARM | PROFESSIONAL | CREATIVE | SHORT | TRADITIONAL | CUSTOM
+  customStyle String     @default("")
+  extraNotes  String     @default("") // what Samar told the writer for this job
+  plan        Json? // writer's plan: needs, connections, gaps, angle
+  questions   Json? // things the writer needed but could not find in the profile
+  cvSuggestions Json? // tailored CV suggestions
+  content     String
+  approvedAt  DateTime? // explicit user approval; nothing is ever sent automatically
+  model       String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  versions ApplicationVersion[]
+
+  @@index([jobId, createdAt])
+}
+
+model ApplicationVersion {
+  id            String               @id @default(cuid())
+  applicationId String
+  application   GeneratedApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  content       String
+  reason        String // "generated", "manual edit", "make shorter", ...
+  createdAt     DateTime             @default(now())
+
+  @@index([applicationId, createdAt])
+}
+
+// ─── Tracking ────────────────────────────────────────────────────────────────
+
+model Note {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime   @default(now())
+
+  @@index([jobId])
+}
+
+model Reminder {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId      String?
+  job        JobListing? @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  title      String
+  dueAt      DateTime
+  doneAt     DateTime?
+  notifiedAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@index([userId, doneAt, dueAt])
+}
+
+// Timeline entries for a job: discovered, analysed, status changes, notes...
+model JobEvent {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobId     String
+  job       JobListing @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  type      String
+  message   String
+  createdAt DateTime   @default(now())
+
+  @@index([jobId, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // search_complete | reminder_due | high_match
+  title     String
+  body      String    @default("")
+  href      String    @default("")
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+// ─── Background processing ───────────────────────────────────────────────────
+// A small Postgres-backed queue (FOR UPDATE SKIP LOCKED); no Redis needed.
+
+enum BackgroundJobStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+model BackgroundJob {
+  id        String              @id @default(cuid())
+  userId    String?
+  user      User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String // run_search | analyse_job | extract_document | write_application
+  payload   Json
+  status    BackgroundJobStatus @default(PENDING)
+  runAt     DateTime            @default(now())
+  attempts  Int                 @default(0)
+  lockedAt  DateTime?
+  lastError String?
+  result    Json?
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([status, runAt])
+}

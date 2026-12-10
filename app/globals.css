@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource/newsreader/400.css";
+@import "@fontsource/newsreader/500.css";
+@import "@fontsource/newsreader/400-italic.css";
+
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Newsreader", ui-serif, Georgia, serif;
+
+  --color-paper: #f6f4ef;
+  --color-paper-2: #efece5;
+  --color-card: #fbfaf7;
+  --color-ink: #1f1e1c;
+  --color-ink-2: #56534d;
+  --color-ink-3: #8a867e;
+  --color-line: #e3dfd6;
+  --color-line-2: #d3cec3;
+
+  --color-accent: #2f5243;
+  --color-accent-2: #24403a;
+  --color-accent-soft: #e4ece6;
+
+  --color-amber: #8c6420;
+  --color-amber-soft: #f3ead8;
+  --color-rust: #9a3d2f;
+  --color-rust-soft: #f4e4df;
+  --color-slate: #3d566e;
+  --color-slate-soft: #e5ebf0;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+    font-feature-settings: "cv11", "ss01";
+  }
+  ::selection {
+    background: #cfe0d5;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  a {
+    color: inherit;
+  }
+}
+
+@layer components {
+  .h-page {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    font-size: 30px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+  }
+  .h-section {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .link {
+    text-decoration: underline;
+    text-decoration-color: var(--color-line-2);
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+  .prose-ad {
+    white-space: pre-wrap;
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--color-ink-2);
+  }
+  .letter {
+    font-family: var(--font-serif);
+    font-size: 17px;
+    line-height: 1.7;
+  }
+}
