@@ -49,7 +49,7 @@ export default async function OverviewPage() {
   const setup: { done: boolean; label: string; href: string }[] = [
     { done: completeness.ready, label: "Add your CV or work experience", href: "/profile" },
     { done: searchProfiles > 0, label: "Create a search profile", href: "/search/profiles/new" },
-    { done: env.hasAnthropicKey, label: "Add an Anthropic API key to the server (for analysis and writing)", href: "/settings" },
+    { done: env.aiConfigured, label: "Set up AI on the server: an Anthropic API key or Amazon Bedrock (for analysis and writing)", href: "/settings" },
   ];
   const needsSetup = setup.some((s) => !s.done);
 

@@ -9,6 +9,7 @@ import { BlockedError } from "../sources/http";
 import type { RawListing } from "../sources/types";
 import { canonicalUrl, cleanText, fingerprint } from "../text";
 import { applyFilters, dedupeBatch, preScore } from "./filters";
+import { aiConfigured } from "../ai/config";
 
 const MAX_FULLTEXT_FETCHES = 40;
 
@@ -154,8 +155,8 @@ export async function runSearchSession(sessionId: string) {
 
     // 4. Analyse
     if (profile.autoAnalyse && newJobs.length && !(await isCancelled())) {
-      if (!process.env.ANTHROPIC_API_KEY) {
-        await log("Skipped analysis: no Anthropic API key is configured.", "warn");
+      if (!aiConfigured()) {
+        await log("Skipped analysis: AI is not set up on the server (no Anthropic API key or Bedrock).", "warn");
       } else {
         const budget = Number.parseInt(process.env.MAX_ANALYSES_PER_RUN ?? "25", 10) || 25;
         const batch = newJobs.slice(0, budget);

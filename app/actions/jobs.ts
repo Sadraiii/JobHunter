@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { enqueue } from "@/lib/queue";
 import { STATUS_LABELS } from "@/lib/labels";
 import { STYLES } from "@/lib/ai/writingRules";
+import { aiConfigured, aiMissingMessage } from "@/lib/ai/config";
 
 async function ownJob(jobId: string) {
   const user = await requireUser();
@@ -56,7 +57,7 @@ export async function setDismissed(jobId: string, dismissed: boolean) {
 
 export async function requestAnalysis(jobId: string) {
   const { user } = await ownJob(jobId);
-  if (!process.env.ANTHROPIC_API_KEY) return { error: "Analysis needs an Anthropic API key on the server (ANTHROPIC_API_KEY)." };
+  if (!aiConfigured()) return { error: aiMissingMessage("Analysis") };
   await db.jobListing.update({ where: { id: jobId }, data: { analysisState: "queued" } });
   await enqueue("analyse_job", { jobId, userId: user.id }, user.id);
   refresh(jobId);
@@ -148,7 +149,7 @@ export async function deleteReminder(id: string) {
 
 export async function generateApplication(jobId: string, form: FormData) {
   const { user } = await ownJob(jobId);
-  if (!process.env.ANTHROPIC_API_KEY) return { error: "Writing applications needs an Anthropic API key on the server (ANTHROPIC_API_KEY)." };
+  if (!aiConfigured()) return { error: aiMissingMessage("Writing applications") };
   const style = z.enum(Object.keys(STYLES) as [keyof typeof STYLES]).catch("WARM").parse(form.get("style"));
   const customStyle = String(form.get("customStyle") ?? "").slice(0, 1000);
   const extraNotes = String(form.get("extraNotes") ?? "").slice(0, 3000);

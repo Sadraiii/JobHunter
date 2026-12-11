@@ -39,7 +39,7 @@ New sources are added in `lib/sources/` by implementing the `JobSourceConnector`
 Requirements: Node 20.9+ and PostgreSQL 14+ (or Docker).
 
 ```bash
-cp .env.example .env          # then fill in DATABASE_URL and ANTHROPIC_API_KEY
+cp .env.example .env          # then fill in DATABASE_URL and ANTHROPIC_API_KEY (or use Bedrock, below)
 npm install
 npx prisma migrate deploy     # create the tables
 npm run db:seed               # register sources (and optionally create the account / demo jobs)
@@ -62,11 +62,32 @@ docker compose up -d --build  # http://localhost:3000
 | Variable | Needed for | Where to get it |
 |---|---|---|
 | `DATABASE_URL` | Everything | Your PostgreSQL server |
-| `ANTHROPIC_API_KEY` | Job analysis, CV reading, application writing | console.anthropic.com → API keys |
+| `ANTHROPIC_API_KEY` | Job analysis, CV reading, application writing, the assistant | console.anthropic.com → API keys |
+| or `AI_PROVIDER=bedrock` + AWS credentials | The same, through Claude on Amazon Bedrock | An AWS account with Anthropic model access in Bedrock |
 
-Without an API key the app still collects, deduplicates, filters and tracks jobs, extracts CV text and exports applications; analysis and writing show a clear message instead.
+Without AI set up the app still collects, deduplicates, filters and tracks jobs, extracts CV text and exports applications; analysis and writing show a clear message instead.
 
 The model defaults to `claude-opus-5-5` (`ANTHROPIC_MODEL`). Requests use server-side refusal fallbacks. `MAX_ANALYSES_PER_RUN` (default 25) caps AI cost per search.
+
+### Using Claude on Amazon Bedrock
+
+Set `AI_PROVIDER=bedrock` to send every AI call to Amazon Bedrock instead of the Anthropic API. No Anthropic key is needed; requests are signed with AWS credentials from the default AWS chain:
+
+1. In the Bedrock console, enable access to Anthropic's Claude models for your account (a one-time use-case form).
+2. Locally, sign in with `aws login --profile <name>` and set `AWS_PROFILE=<name>`. On AWS, give the instance or task role `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` instead.
+3. Set `AWS_REGION` (default `eu-north-1`) and, if needed, `BEDROCK_MODEL` (default `eu.anthropic.claude-opus-5-5`, an EU inference profile).
+
+On Bedrock, a declined request is retried on `BEDROCK_FALLBACK_MODEL` by the SDK's refusal-fallback middleware.
+
+### Assistant and MCP server
+
+The **Assistant** page answers questions about your jobs, match scores, applications, reminders and profile. It uses JobHunter's own MCP server (`lib/mcp/server.ts`), which exposes that data as read-only tools scoped to the signed-in user.
+
+The same server can be used by MCP clients on your machine, such as Claude Code:
+
+```bash
+claude mcp add jobhunter -e MCP_USER_EMAIL=you@example.com -- npm run --silent --prefix /path/to/JobHunter mcp
+```
 
 After creating Samar's account, set `ALLOW_SIGNUP=false`.
 
