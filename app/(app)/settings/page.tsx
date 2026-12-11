@@ -29,17 +29,17 @@ export default async function SettingsPage() {
       <Section title="AI">
         <div className="flex items-start justify-between gap-6 border-y border-line py-4">
           <div>
-            <p className="font-medium">Anthropic API</p>
+            <p className="font-medium">{env.aiProvider === "bedrock" ? "Claude on Amazon Bedrock" : "Anthropic API"}</p>
             <p className="mt-0.5 max-w-xl text-[13.5px] text-ink-2">
-              Used to analyse job ads, read your CV and write applications. The key lives only on the server, in the <code className="text-[12.5px]">ANTHROPIC_API_KEY</code> environment variable, and is never sent to the browser.
+              Used to analyse job ads, read your CV, write applications and power the assistant. {env.aiProvider === "bedrock" ? <>Calls are signed with the server's AWS credentials (<code className="text-[12.5px]">AWS_PROFILE</code>), which never reach the browser.</> : <>The key lives only on the server, in the <code className="text-[12.5px]">ANTHROPIC_API_KEY</code> environment variable, and is never sent to the browser.</>}
             </p>
-            <p className="mt-1 text-[12.5px] text-ink-3">Model: {env.anthropicModel}</p>
+            <p className="mt-1 text-[12.5px] text-ink-3">Model: {env.aiModel}</p>
           </div>
-          {env.hasAnthropicKey ? <Tag tone="accent">Configured</Tag> : <Tag tone="rust">Missing</Tag>}
+          {env.aiConfigured ? <Tag tone="accent">Configured</Tag> : <Tag tone="rust">Missing</Tag>}
         </div>
-        {!env.hasAnthropicKey && (
+        {!env.aiConfigured && (
           <Notice className="mt-4">
-            To turn on analysis and writing: create a key at console.anthropic.com, add <code>ANTHROPIC_API_KEY=…</code> to the server's <code>.env</code> file, and restart the app.
+            To turn on analysis and writing: add <code>ANTHROPIC_API_KEY=…</code> to the server's <code>.env</code> file, or set <code>AI_PROVIDER=bedrock</code> and <code>AWS_PROFILE=…</code> to use Claude on Amazon Bedrock. Then restart the app.
           </Notice>
         )}
         {failedTasks.length > 0 && (

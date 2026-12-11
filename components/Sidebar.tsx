@@ -11,6 +11,7 @@ const NAV = [
   { href: "/search", label: "Find jobs" },
   { href: "/opportunities", label: "Opportunities" },
   { href: "/applications", label: "Applications" },
+  { href: "/assistant", label: "Assistant" },
   { href: "/profile", label: "My profile" },
   { href: "/settings", label: "Settings" },
 ];

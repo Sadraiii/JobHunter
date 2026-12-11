@@ -1,3 +1,5 @@
+import { aiConfigured, aiModel, aiProvider } from "./ai/config";
+
 // Central, typed access to configuration. Read on the server/worker only;
 // none of these values are ever sent to the browser.
 
@@ -11,8 +13,9 @@ export const env = {
   timezone: process.env.APP_TIMEZONE ?? "Europe/Copenhagen",
   storageDir: process.env.STORAGE_DIR ?? "./storage",
   allowSignup: (process.env.ALLOW_SIGNUP ?? "true") !== "false",
-  anthropicModel: process.env.ANTHROPIC_MODEL || "claude-opus-5-5",
-  hasAnthropicKey: Boolean(process.env.ANTHROPIC_API_KEY),
+  aiProvider: aiProvider(),
+  aiModel: aiModel(),
+  aiConfigured: aiConfigured(),
   maxAnalysesPerRun: int("MAX_ANALYSES_PER_RUN", 25),
   relevantThreshold: int("RELEVANT_THRESHOLD", 55),
   highMatchThreshold: int("HIGH_MATCH_THRESHOLD", 75),

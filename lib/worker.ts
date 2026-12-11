@@ -9,6 +9,7 @@ import { extractText, readStoredFile, sniffType } from "./documents";
 import { nextRun } from "./schedule";
 import { writeApplication } from "./ai/write";
 import type { StyleKey } from "./ai/writingRules";
+import { aiConfigured } from "./ai/config";
 
 const log = (...a: unknown[]) => console.log(`[worker ${new Date().toISOString()}]`, ...a);
 
@@ -60,8 +61,8 @@ async function handle(job: NonNullable<Awaited<ReturnType<typeof claimNext>>>) {
         }
         // Only CVs are turned into structured profile suggestions.
         if (doc.kind === "CV") {
-          if (!process.env.ANTHROPIC_API_KEY) {
-            await db.document.update({ where: { id: doc.id }, data: { extractionStatus: "FAILED", extractionError: "Text extracted, but structuring it into your profile needs an Anthropic API key." } });
+          if (!aiConfigured()) {
+            await db.document.update({ where: { id: doc.id }, data: { extractionStatus: "FAILED", extractionError: "Text extracted, but structuring it into your profile needs AI set up on the server (an Anthropic API key or Bedrock)." } });
             return;
           }
           const structured = await extractProfileFromText(text, doc.kind);

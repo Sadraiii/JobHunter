@@ -11,6 +11,7 @@ import { getConnector } from "@/lib/sources/registry";
 import { sourceForUrl } from "@/lib/sources/manual";
 import { canonicalUrl, cleanText, fingerprint, splitList } from "@/lib/text";
 import { estimateCommuteKm } from "@/lib/geo";
+import { aiConfigured } from "@/lib/ai/config";
 
 const optInt = (v: FormDataEntryValue | null) => {
   const n = Number.parseInt(String(v ?? ""), 10);
@@ -152,7 +153,7 @@ export async function importJob(_: ImportState, form: FormData): Promise<ImportS
       events: { create: { userId: user.id, type: "discovered", message: "Added by you" } },
     },
   });
-  if (process.env.ANTHROPIC_API_KEY) {
+  if (aiConfigured()) {
     await db.jobListing.update({ where: { id: job.id }, data: { analysisState: "queued" } });
     await enqueue("analyse_job", { jobId: job.id, userId: user.id }, user.id);
   }

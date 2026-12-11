@@ -33,9 +33,9 @@ export default async function SearchPage() {
         actions={<ButtonLink href="/search/profiles/new" variant="primary">New search profile</ButtonLink>}
       />
 
-      {!env.hasAnthropicKey && (
+      {!env.aiConfigured && (
         <Notice className="mb-8">
-          Searches will collect jobs, but they can't be analysed or scored until an Anthropic API key is added on the server. See <Link className="link" href="/settings">Settings</Link>.
+          Searches will collect jobs, but they can't be analysed or scored until AI is set up on the server. See <Link className="link" href="/settings">Settings</Link>.
         </Notice>
       )}
 
